@@ -18,14 +18,14 @@ Keras model ──tf2onnx──▶ cifar10_cnn.onnx ──▶ FastAPI + ONNX Run
 
 ```
 .
-├── app.py              					# FastAPI app: model loading, preprocessing, inference
-├── cifar10_cnn.onnx    					# Exported CNN model
-├── requirements.txt    					# Python dependencies
-├── Dockerfile          					# Container image definition
-├── k8s-deploy.yml      					# Kubernetes Deployment + Service
-├── CIFAR10_CNN_Image_Classification        # Container image definition
-├── test-images          					# Use these images for testing
-└── test-results	      					# Screenshots of my testing result
+├── app.py                            # FastAPI app: model loading, preprocessing, inference
+├── cifar10_cnn.onnx                  # Exported CNN model
+├── requirements.txt                  # Python dependencies
+├── Dockerfile                        # Container image definition
+├── k8s-deploy.yml                    # Kubernetes Deployment + Service
+├── CIFAR10_CNN_Image_Classification  # Container image definition
+├── test-images                       # Use these images for testing
+└── test-results                      # Screenshots of my testing result
 
 ```
 
