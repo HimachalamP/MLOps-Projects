@@ -1,0 +1,1 @@
+## MLOps for CNN cifar10 image classification model
