@@ -59,7 +59,16 @@ Keras model ──tf2onnx──▶ cifar10_cnn.onnx ──▶ FastAPI + ONNX Run
 - Docker
 - A Kubernetes cluster (minikube, kind, Docker Desktop, or a cloud cluster such as EKS, GKE or AKS) and `kubectl`. Note: For testing locally I used kind.
 
-### 1. Run locally
+### 1: Google Colab: Build Model and Save
+
+1. Clone or download this GitHub repository.
+2. Open the `.ipynb` notebook in Google Colab.
+3. Execute the notebook cells sequentially.
+4. The CIFAR-10 dataset will be downloaded automatically.
+5. Train the CNN model and evaluate its performance.
+6. Save and Export model to ONNX(cifar10_cnn.onnx) and download it from Colab to "cnn-model-mlops" folder
+
+### 2. Run locally
 
 ```bash
 python -m venv .venv
@@ -71,7 +80,7 @@ python app.py                      # starts uvicorn on http://127.0.0.1:8000 wit
 
 Then open http://127.0.0.1:8000/docs.
 
-### 2. Run with Docker
+### 3. Run with Docker
 
 ```bash
 docker build -t himachalamp/cnn-model:v1 .
@@ -85,7 +94,7 @@ docker login
 docker push himachalamp/cnn-model:v1
 ```
 
-### 3. Deploy to Kubernetes
+### 4. Deploy to Kubernetes
 
 ```bash
 kubectl apply -f k8s-deploy.yml
