@@ -66,7 +66,7 @@ Keras model ──▶ Native Keras 3 Export onnx──▶ cifar10_cnn.onnx ─�
 3. Execute the notebook cells sequentially.
 4. The CIFAR-10 dataset will be downloaded automatically.
 5. Train the CNN model and evaluate its performance.
-6. Save and Export model to ONNX(cifar10_cnn.onnx) and download it from Colab to "cnn-model-mlops" folder
+6. Save and Export model to ONNX(cifar10_cnn.onnx) and download it from Colab to "cnn-model-mlops" folder. Note: Use this command to export model at end of `.ipynb` notebook: `model.export("cifar10_cnn.onnx", format="onnx")`
 
 ### 2. Run locally
 
