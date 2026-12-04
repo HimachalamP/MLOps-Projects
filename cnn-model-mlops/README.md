@@ -3,7 +3,7 @@
 This project serves a Keras CNN, trained on CIFAR-10 and exported to ONNX, as a REST API. The API is built with FastAPI and ONNX Runtime, packaged as a Docker image, and deployed on Kubernetes behind a load balancer.
 
 ```
-Keras model ──tf2onnx──▶ cifar10_cnn.onnx ──▶ FastAPI + ONNX Runtime ──▶ Docker image ──▶ Kubernetes (2 replicas + LoadBalancer)
+Keras model ──▶ Native Keras 3 Export onnx──▶ cifar10_cnn.onnx ──▶ FastAPI + ONNX Runtime ──▶ Docker image ──▶ Kubernetes (2 replicas + LoadBalancer)
 ```
 
 ## Features
