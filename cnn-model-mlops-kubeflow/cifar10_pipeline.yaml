@@ -1,0 +1,241 @@
+# PIPELINE DEFINITION
+# Name: cifar10-training-pipeline
+# Description: Low-RAM CIFAR-10 classification pipeline on Kubeflow.
+# Inputs:
+#    batch_size: int [Default: 32.0]
+#    epochs: int [Default: 5.0]
+components:
+  comp-evaluate-model:
+    executorLabel: exec-evaluate-model
+    inputDefinitions:
+      artifacts:
+        model_artifact:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+        test_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+    outputDefinitions:
+      artifacts:
+        metrics:
+          artifactType:
+            schemaTitle: system.Metrics
+            schemaVersion: 0.0.1
+  comp-load-and-preprocess:
+    executorLabel: exec-load-and-preprocess
+    outputDefinitions:
+      artifacts:
+        test_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        train_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+  comp-train-model:
+    executorLabel: exec-train-model
+    inputDefinitions:
+      artifacts:
+        train_data:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+      parameters:
+        batch_size:
+          parameterType: NUMBER_INTEGER
+        epochs:
+          parameterType: NUMBER_INTEGER
+    outputDefinitions:
+      artifacts:
+        model_artifact:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-evaluate-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - evaluate_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'numpy'  && \
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef evaluate_model(\n    test_data: Input[Dataset],\n    model_artifact:\
+          \ Input[Model],\n    metrics: Output[Metrics]\n):\n    import shutil\n \
+          \   import numpy as np\n    import tensorflow as tf\n\n    with open(test_data.path,\
+          \ \"rb\") as f:\n        with np.load(f) as data:\n            x_test =\
+          \ data[\"x\"].astype(\"float32\") / 255.0\n            y_test = data[\"\
+          y\"]\n\n    temp_model_path = model_artifact.path + \".keras\"\n    shutil.copy(model_artifact.path,\
+          \ temp_model_path)\n    model = tf.keras.models.load_model(temp_model_path)\n\
+          \n    loss, accuracy = model.evaluate(x_test, y_test, verbose=0)\n\n   \
+          \ metrics.log_metric(\"test_loss\", float(loss))\n    metrics.log_metric(\"\
+          test_accuracy\", float(accuracy))\n\n"
+        image: tensorflow/tensorflow:2.15.0
+    exec-load-and-preprocess:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - load_and_preprocess
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'numpy'  && \
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef load_and_preprocess(\n    train_data: Output[Dataset],\n    test_data:\
+          \ Output[Dataset]\n):\n    import numpy as np\n    import tensorflow as\
+          \ tf\n\n    (x_train, y_train), (x_test, y_test) = tf.keras.datasets.cifar10.load_data()\n\
+          \n    # Keep as uint8 (1 byte/pixel instead of 4) and use 10,000 train /\
+          \ 2,000 test images\n    # Reduces dataset memory from ~600 MB down to ~30\
+          \ MB\n    with open(train_data.path, \"wb\") as f:\n        np.savez(f,\
+          \ x=x_train[:10000], y=y_train[:10000])\n    with open(test_data.path, \"\
+          wb\") as f:\n        np.savez(f, x=x_test[:2000], y=y_test[:2000])\n\n"
+        image: tensorflow/tensorflow:2.15.0
+    exec-train-model:
+      container:
+        args:
+        - --executor_input
+        - '{{$}}'
+        - --function_to_execute
+        - train_model
+        command:
+        - sh
+        - -c
+        - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
+          \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
+          \ python3 -m pip install --quiet --no-warn-script-location 'numpy'  && \
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
+          \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
+          $0\" \"$@\"\n"
+        - sh
+        - -ec
+        - 'program_path=$(mktemp -d)
+
+
+          printf "%s" "$0" > "$program_path/ephemeral_component.py"
+
+          _KFP_RUNTIME=true python3 -m kfp.dsl.executor_main                         --component_module_path                         "$program_path/ephemeral_component.py"                         "$@"
+
+          '
+        - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
+          \ *\n\ndef train_model(\n    train_data: Input[Dataset],\n    epochs: int,\n\
+          \    batch_size: int,\n    model_artifact: Output[Model]\n):\n    import\
+          \ os\n    import numpy as np\n    import tensorflow as tf\n    from tensorflow.keras\
+          \ import layers, models\n\n    with open(train_data.path, \"rb\") as f:\n\
+          \        with np.load(f) as data:\n            x_train = data[\"x\"].astype(\"\
+          float32\") / 255.0\n            y_train = data[\"y\"]\n\n    model = models.Sequential([\n\
+          \        layers.Conv2D(32, (3, 3), activation=\"relu\", input_shape=(32,\
+          \ 32, 3)),\n        layers.MaxPooling2D((2, 2)),\n        layers.Conv2D(64,\
+          \ (3, 3), activation=\"relu\"),\n        layers.MaxPooling2D((2, 2)),\n\
+          \        layers.Flatten(),\n        layers.Dense(64, activation=\"relu\"\
+          ),\n        layers.Dense(10, activation=\"softmax\")\n    ])\n\n    model.compile(\n\
+          \        optimizer=\"adam\",\n        loss=\"sparse_categorical_crossentropy\"\
+          ,\n        metrics=[\"accuracy\"]\n    )\n\n    model.fit(x_train, y_train,\
+          \ epochs=epochs, batch_size=batch_size)\n\n    temp_model_path = model_artifact.path\
+          \ + \".keras\"\n    model.save(temp_model_path)\n    os.rename(temp_model_path,\
+          \ model_artifact.path)\n\n"
+        image: tensorflow/tensorflow:2.15.0
+pipelineInfo:
+  description: Low-RAM CIFAR-10 classification pipeline on Kubeflow.
+  name: cifar10-training-pipeline
+root:
+  dag:
+    tasks:
+      evaluate-model:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-evaluate-model
+        dependentTasks:
+        - load-and-preprocess
+        - train-model
+        inputs:
+          artifacts:
+            model_artifact:
+              taskOutputArtifact:
+                outputArtifactKey: model_artifact
+                producerTask: train-model
+            test_data:
+              taskOutputArtifact:
+                outputArtifactKey: test_data
+                producerTask: load-and-preprocess
+        taskInfo:
+          name: evaluate-model
+      load-and-preprocess:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-load-and-preprocess
+        taskInfo:
+          name: load-and-preprocess
+      train-model:
+        cachingOptions:
+          enableCache: true
+        componentRef:
+          name: comp-train-model
+        dependentTasks:
+        - load-and-preprocess
+        inputs:
+          artifacts:
+            train_data:
+              taskOutputArtifact:
+                outputArtifactKey: train_data
+                producerTask: load-and-preprocess
+          parameters:
+            batch_size:
+              componentInputParameter: batch_size
+            epochs:
+              componentInputParameter: epochs
+        taskInfo:
+          name: train-model
+  inputDefinitions:
+    parameters:
+      batch_size:
+        defaultValue: 32.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+      epochs:
+        defaultValue: 5.0
+        isOptional: true
+        parameterType: NUMBER_INTEGER
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.18.3
